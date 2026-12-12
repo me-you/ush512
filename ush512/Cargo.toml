@@ -1,0 +1,51 @@
+[package]
+name = "ush512"
+version = "0.1.0"
+authors = ["me-you <m.ueda@yous-f.com>"]
+edition = "2021"
+rust-version = "1.89"  # for the AVX-512 intrinsics
+description = "USH-512 (USH, Unified Scalable Hash): a 512-bit hash function extending the BLAKE3 structure to 64-bit words, with SIMD backends (AVX-512/AVX2/NEON). Base62 (86 chars) or base16 output. Library and CLI."
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+keywords = ["hash", "blake3", "512bit", "simd", "base62"]
+categories = ["cryptography", "algorithms", "command-line-utilities"]
+repository = "https://github.com/me-you/ush512"
+homepage = "https://github.com/me-you/ush512"
+documentation = "https://docs.rs/ush512"
+include = [
+    "src/**/*.rs",
+    "Cargo.toml",
+    "README.md",
+    "README.ja.md",
+    "CHANGELOG.md",
+    "SPEC.md",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+]
+
+[lib]
+name = "ush512"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ushsum"
+path = "src/main.rs"
+
+[dependencies]
+# Wipes keys and chaining values after use (maintained by RustCrypto, no dependencies of its own)
+zeroize = { version = "1.9.2", default-features = false, features = ["alloc"] }
+# Constant-time comparison of hashes and derived keys (best-effort protection against the
+# compiler turning the comparison into an early exit; maintained by the dalek-cryptography project)
+subtle = { version = "2.6", default-features = false }
+
+# Only used by the benchmark for comparison
+[dev-dependencies]
+blake2 = "0.11.0"
+# BLAKE3 with NEON on ARM and multithreading (rayon), for a fair comparison
+blake3 = { version = "1.8.7", features = ["neon", "rayon"] }
+sha2 = "0.11.2"
+sha3 = "0.12.0"
+
+[profile.release]
+lto = true
+codegen-units = 1

@@ -1,0 +1,10 @@
+{
+  "name": "ush512-wasm-bench",
+  "private": true,
+  "description": "Speed comparison for the README (not part of the npm package). Run: npm ci && node compare.mjs",
+  "type": "module",
+  "devDependencies": {
+    "@noble/hashes": "2.5.0",
+    "hash-wasm": "4.13.0"
+  }
+}
