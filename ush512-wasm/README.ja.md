@@ -2,9 +2,9 @@
 
 [English](README.md) | 日本語
 
-USH（Unified Scalable Hash）の [USH-512](../ush512)（BLAKE3 の構造を 64bit ワードに拡張した 512bit ハッシュ関数）の WebAssembly 版です。
+USH（Unified Scalable Hash）の 512bit ハッシュ関数 [USH-512](../ush512/README.ja.md)（BLAKE3 の構造を 64bit ワードに拡張したもの）の WebAssembly 版です。
 ブラウザ・Web Worker・Node.js・Cloudflare Workers から使えます。
-中身はコマンド版（`../ush512`）と同じライブラリで、ハッシュ値も同じです。
+Rust のコードを [`ush512`](https://crates.io/crates/ush512) crate と共有しているので、ハッシュ値も同じです。
 
 ```text
 hash("hello") → 7FnNZIQZ0IacnnEweKZR3255Sguym1xUYkavSSDlmQEWaxVLOXBxRjgbSvNR6UMJgT3MBTDe6YpTxOtpE1AVzq    86文字・base62
@@ -13,28 +13,6 @@ hash("hello") → 7FnNZIQZ0IacnnEweKZR3255Sguym1xUYkavSSDlmQEWaxVLOXBxRjgbSvNR6U
 > ⚠️ USH は、第三者による独立した暗号解析をまだ受けていない実験的な暗号学的ハッシュ関数です。
 > 安全性に関する数値は設計目標であり、保証されたものではありません。独立した評価が完了するまで、
 > セキュリティ上重要な本番環境での利用は推奨しません。
-
-## フォルダ構成
-
-```text
-ush512-wasm/
-├── README.md / README.ja.md
-├── Cargo.toml          WASM 版のクレート（本体は ../ush512 を参照）
-├── src/lib.rs          JavaScript に公開する関数
-├── build.sh            ビルド（pkg/ を作る）
-├── scripts/npm-package.mjs  pkg/ を1つの npm パッケージにまとめる（build.sh が呼ぶ）
-├── pkg/                npm に公開するパッケージ（package.json）
-│   ├── web/            ブラウザ用（"ush512-wasm/web"、init() が必要）
-│   ├── node/           Node.js 用（"ush512-wasm" を Node.js で読んだとき）
-│   └── bundler/        Vite・webpack など用（"ush512-wasm" をバンドラーで読んだとき）
-├── test/
-│   └── node-test.mjs   Node.js での動作確認（../ush512/tests のテストベクタとも照合）
-└── example/
-    ├── index.html      ブラウザで試せるデモ（文字列・ファイル）
-    └── cloudflare/     Cloudflare Workers の例（worker.js・wrangler.toml）
-```
-
-`pkg/` は `./build.sh` で作ります（Git には入れません）。`cd pkg && npm publish` で npm に公開します。
 
 ## インストール
 
@@ -66,6 +44,8 @@ hash("hello");   // "7FnNZIQZ0Iacnn…"
 </script>
 ```
 
+バンドラーや import map を使う場合は `import init, { hash } from "ush512-wasm/web"` と書けます。
+
 ### Cloudflare Workers
 
 ```js
@@ -81,28 +61,28 @@ export default {
 };
 ```
 
-大きなリクエストを少しずつ読みながらハッシュする例は [`example/cloudflare`](example/cloudflare) にあります。
+大きなリクエストを少しずつ読みながらハッシュする例も [`example/cloudflare`](example/cloudflare) にあります。
 
 ## API
 
 入力（`HashInput`）は文字列（UTF-8 としてハッシュ）・`Uint8Array`・`ArrayBuffer` のどれかです。
-文字列の出力は既定で base62（`0-9A-Za-z`・86 文字）、`{ base16: true }` で base16（`0-9a-f`・128 文字）です。
+文字列の出力は既定で base62（`0-9A-Za-z`・86文字）、`{ base16: true }` で base16（`0-9a-f`・128文字）です。
 
 ```js
-hash(input);                         // base62・86 文字
-hash(input, { base16: true });       // base16・128 文字
+hash(input);                         // base62・86文字
+hash(input, { base16: true });       // base16・128文字
 hashBytes(input);                    // Uint8Array(64)
-hashMany([a, b, c]);                 // string[]（それぞれ hash() と同じ値。配列のみ・1回 10 万件／64MiB まで）
+hashMany([a, b, c]);                 // string[]（それぞれ hash() と同じ値。配列のみ・1回 10万件／64MiB まで）
 
-keyedHash(key, input);               // 鍵付きハッシュ（MAC）。key は 64 バイトの Uint8Array
+keyedHash(key, input);               // 鍵付きハッシュ（MAC）。key は 64バイトの Uint8Array
 deriveKey("myapp 2026 session key", material);        // 鍵導出 → Uint8Array(64)
-deriveKey("myapp 2026 enc key", material, 32);        // 長さの指定（1〜4096 の整数）
+deriveKey("myapp 2026 enc key", material, 32);        // ほかの長さ：1〜4096 の整数
 
 const h = new Hasher();              // ストリーミング。鍵付きは Hasher.keyed(key)
 h.update("hel");
 h.update(bytes);
 h.finalize();                        // finalize({ base16: true })・finalizeBytes() も可
-h.free();                            // 任意: GC を待たずに解放（鍵付きならこの時点で消去）
+h.free();                            // 任意：GC を待たずに解放（鍵付きならこの時点で消去）
 
 convert(text);                       // base62 に変換（入力が base62 か base16 かは長さで判定）
 convert(text, { base16: true });     // base16 に変換
@@ -111,13 +91,15 @@ toBytes(text);                       // Uint8Array(64)
 backend();                           // "portable"
 ```
 
-不正な入力・鍵・長さ・オプションは `Error` を投げます（`isValid` は投げません）。TypeScript の型定義も入っています。
+不正な入力・鍵・長さ・オプションは `Error` を投げます（`isValid` は投げません）。
+TypeScript の型定義も入っています。
 
-## 他のパッケージとの比較
+## 比較
 
-Node.js 22 での時間です（5回測った最速値、既定のビルド＝`portable` 実装）。手元では [`bench/compare.mjs`](bench/compare.mjs) で同じ表を作れます（`./build.sh` のあと `cd bench && npm ci && node compare.mjs`）。
-共有のクラウド環境（Linux・Intel Xeon 2.1GHz・2 vCPU）での計測なので、
-実機では値が変わりますが、比率の目安になります。
+Node.js 22 での時間です（5回測った最速値）。共有のクラウド環境（Linux・Intel Xeon 2.1GHz・2 vCPU）で、
+既定のビルド（`portable` 実装）を計測しました。実機では値が変わりますが、比率の目安になります。
+[`bench/compare.mjs`](bench/compare.mjs) で手元でも同じ表を作れます
+（`./build.sh` のあと `cd bench && npm ci && node compare.mjs`）。
 
 | パッケージ | 出力 | 64B の入力 | 16MB の入力 |
 |------------|-----:|-----------:|------------:|
@@ -135,7 +117,7 @@ Node.js 22 での時間です（5回測った最速値、既定のビルド＝`p
 
 `hash()`（base62 の文字列）は、文字列への変換の分だけ `hashBytes()` より1回あたり約 0.7µs 長くかかります。
 JavaScript では USH-512 は1スレッド・SIMD なしで動くので、Node.js のネイティブの SHA-2 より速くはなりません。
-JavaScript で USH-512 を計算するための手段として使ってください。サーバーではネイティブ版 [`ush512`](https://crates.io/crates/ush512) が1スレッドで約4倍、2スレッドで約7倍速いです。
+JavaScript で USH-512 を計算する唯一の手段です。サーバーではネイティブ版 [`ush512`](https://crates.io/crates/ush512) crate が、1スレッドで約4倍、2スレッドで約7倍速いです。
 
 ## 注意
 
@@ -145,22 +127,12 @@ JavaScript で USH-512 を計算するための手段として使ってくださ
   JavaScript 側のコピー（渡した鍵の配列、受け取った導出鍵）は利用者の管理です。使い終わったら `fill(0)` で上書きしてください。
 - `Hasher.update(text)` は文字列を1回ごとに UTF-8 に変換します。長い文字列を分けて渡すときは、先にバイト列にしてから（`new TextEncoder().encode(text)`）`Uint8Array` を分割してください。
   文字列を `slice()` で分けると、絵文字などのサロゲートペアが途中で切れ、それぞれ U+FFFD（置換文字）になります。
-- base62 は**大文字・小文字を区別**します。保存先では `ascii_bin` などのバイナリ照合順序を使うか、64バイトのまま保存してください
-  （[本体の README](../ush512/README.ja.md) を参照）。
-- アルゴリズムの仕様: [SPEC.md](../ush512/SPEC.md)（英語）
-
-## ソースからのビルド
-
-```sh
-rustup target add wasm32-unknown-unknown
-cargo install wasm-pack
-./build.sh                         # pkg/ = npm パッケージ（web・node・bundler の 3 種類）
-node test/node-test.mjs            # ../ush512/tests のテストベクタとも照合する
-cd pkg && npm publish
-```
-
-デモは `python3 -m http.server` を実行して `http://localhost:8000/example/` を開きます。
+- base62 は**大文字・小文字を区別**します。バイナリの照合順序で保存するか、64バイトのまま保存してください
+  （[本体の README](../ush512/README.ja.md#データベースに保存するとき) を参照）。
+- アルゴリズムの仕様：[SPEC.md](../ush512/SPEC.md)（英語）
 
 ## ライセンス
 
-Apache License 2.0（[LICENSE-APACHE](LICENSE-APACHE)）と MIT License（[LICENSE-MIT](LICENSE-MIT)）のデュアルライセンスです。使う人がどちらか好きな方を選べます。
+[Apache License, Version 2.0](LICENSE-APACHE) と [MIT License](LICENSE-MIT) のデュアルライセンスです。どちらかを選んで利用できます。
+
+明示的に別の意思表示をしない限り、Apache-2.0 ライセンスの定義に従ってこのプロジェクトに含めるために意図的に提出された貢献は、追加の条件なしに上記のデュアルライセンスで提供されるものとします。

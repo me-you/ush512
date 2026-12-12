@@ -2,26 +2,29 @@
 
 [English](README.md) | 日本語
 
-高速な 512bit ハッシュ関数 USH-512 のコマンド（`ushsum`）・Rust ライブラリです。BLAKE3 の構造を 64bit ワードに拡張し、出力を 512bit にしています。
+高速な 512bit ハッシュ関数 USH-512 の Rust ライブラリとコマンド（`ushsum`）です。
 
 ```text
 $ ushsum -s hello
 7FnNZIQZ0IacnnEweKZR3255Sguym1xUYkavSSDlmQEWaxVLOXBxRjgbSvNR6UMJgT3MBTDe6YpTxOtpE1AVzq    ← 86文字（既定）
 ```
 
+USH-512 は BLAKE3 の設計をもとに、ワードを 64bit、内部状態を 1024bit、出力を 512bit に広げたものです。
+
 - **512bit の出力**：衝突耐性 256bit を目標にしています（SHA-256・BLAKE3 は 128bit）。
 - **速い**：CPU に合わせて AVX-512・AVX2・NEON を自動で選び、大きな入力は複数スレッドで計算します。
   大きな入力では SHA-512・SHA3-512・BLAKE2b-512 より速くなります（下の比較を参照）。
-- **短い文字列**：base62（`0-9A-Za-z`・86文字。ASCII 順なので、文字列の順序がバイト列の順序と一致）、または base16（`0-9a-f`・128文字）で表せます。
+- **短い文字列**：base62（`0-9A-Za-z`・86文字。ASCII 順なので、文字列の順序がバイト列の順序と一致）、
+  または base16（`0-9a-f`・128文字）で表せます。
 - **複数のモード**：通常のハッシュ・鍵付きハッシュ（MAC）・鍵導出・任意長出力・ストリーミングを1つの関数で使えます。
-- **鍵の消去**：鍵と、鍵から作った内部状態は、使い終わるとゼロで上書きされます。
+- **鍵の消去**：鍵と、鍵から作った内部状態は、破棄するときにゼロで上書きされます。
 
 > ⚠️ USH は、第三者による独立した暗号解析をまだ受けていない実験的な暗号学的ハッシュ関数です。
 > 安全性に関する数値は設計目標であり、保証されたものではありません。独立した評価が完了するまで、
 > セキュリティ上重要な本番環境での利用は推奨しません。
 > 標準規格のハッシュ関数が求められる場面では、SHA-2・SHA-3・BLAKE3 を使ってください。
 
-## 構造
+## 設計
 
 | | BLAKE3 | USH-512 |
 |---|---|---|
@@ -36,11 +39,11 @@ $ ushsum -s hello
 | 状態ワード 13 | カウンタの上位 32bit | バージョン（`VERSION = 1`） |
 | 既定の出力 | 256bit | 512bit |
 
-メッセージの並べ替え・フラグ・ツリー構造・鍵付き／鍵導出モード・任意長出力は BLAKE3 と同じです。
+メッセージの並べ替え・ドメインフラグ・ツリー構造・鍵付き／鍵導出モード・任意長出力は BLAKE3 と同じです。
 `tests/reference.rs` の汎用参照実装は、USH-512 のパラメータでこの crate と、32bit ワード・7 ラウンド・BLAKE3 の定数で公式の `blake3` crate と、全モードで一致することを確認しています。
-厳密な仕様は [SPEC.md](SPEC.md)（英語）を見てください。
+完全な仕様は [SPEC.md](SPEC.md)（英語）にあります。
 
-## 他のハッシュ関数との比較
+## 比較
 
 | | **USH-512** | SHA-256 | SHA-512 | SHA3-512 | BLAKE2b-512 | BLAKE3 |
 |---|---|---|---|---|---|---|
@@ -74,9 +77,13 @@ SHA-512・SHA3-512・BLAKE2b-512 も 512bit を出力しますが、1つの入�
 小さい入力がたくさんある場合は `hash_many` を使うと、AVX-512 で最大8件を同時に計算するので速くなります
 （64B の入力1件あたり 0.09µs、1KB で 0.68µs）。
 
-JavaScript での比較は [ush512-wasm](../ush512-wasm/README.ja.md) を見てください。
+JavaScript での数値は [ush512-wasm](../ush512-wasm/README.ja.md#比較) を見てください。
 
-## 使い方
+## コマンド
+
+```sh
+cargo install ush512      # コマンド ushsum をインストール
+```
 
 ```text
 ushsum [オプション] [ファイル]...   ファイルのハッシュを表示（省略または - で標準入力）
@@ -101,7 +108,11 @@ $ echo -n hello | ushsum
 7FnNZIQZ0IacnnEweKZR3255Sguym1xUYkavSSDlmQEWaxVLOXBxRjgbSvNR6UMJgT3MBTDe6YpTxOtpE1AVzq  -
 ```
 
-### ライブラリとして使う
+## ライブラリ
+
+```sh
+cargo add ush512
+```
 
 ```rust
 let h = ush512::hash(b"hello");                     // Hash（64バイト）
@@ -123,12 +134,14 @@ let long = ush512::derive_key_long("myapp 2026 enc key", b"material", 128);
 
 `hash`・`keyed_hash`・`hash_many` は 64KiB 以上の入力を、CPU のコア数までのスレッドに分けて計算します（スレッドは呼び出しごとに作ります）。
 大きな入力を同時にたくさんハッシュするサーバーでは、`hash_with_threads`・`keyed_hash_with_threads` で上限を指定してください。
-`Hasher::update` は大きな入力をサブツリー単位で SIMD で計算します（`update_with_threads` なら他のスレッドも使います）。小さく何度も渡すより、大きくまとめて渡すほうがずっと速くなります。
+`Hasher::update` は大きな入力をサブツリー単位で、呼び出し元のスレッドで SIMD を使って計算します（`update_with_threads` なら他のスレッドも使います）。
+小さく何度も渡すより、大きくまとめて渡すほうがずっと速くなります。
 
 `Hash` は `Eq`（`subtle` crate による定数時間比較。best-effort）・`Hash`・`Display`（base62）・`FromStr`（base62・base16）を実装しています。
 `DerivedKey` と `DerivedKeyVec` は破棄時に自動で消去され、表示しても中身は出ません。
 
-ブラウザ・Node.js・Cloudflare Workers からは、npm の WebAssembly 版 `ush512-wasm`（`../ush512-wasm`）を使います。
+JavaScript（ブラウザ・Node.js・Cloudflare Workers）からは、npm の WebAssembly 版 [`ush512-wasm`](../ush512-wasm/README.ja.md) を使います。
+アルゴリズムの仕様は [SPEC.md](SPEC.md)（英語）にあります。
 
 ## SIMD 実装
 
@@ -152,25 +165,19 @@ let long = ush512::derive_key_long("myapp 2026 enc key", b"material", 128);
 | MySQL / MariaDB | `hash CHAR(86) CHARACTER SET ascii COLLATE ascii_bin NOT NULL` |
 | PostgreSQL | `hash CHAR(86) COLLATE "C" NOT NULL` |
 | SQL Server | `hash CHAR(86) COLLATE Latin1_General_100_BIN2 NOT NULL` |
-| SQLite | `hash TEXT NOT NULL`（既定の BINARY のまま。`NOCASE` を付けないこと） |
+| SQLite | `hash TEXT NOT NULL`（既定の `BINARY` のまま。`NOCASE` を付けないこと） |
 
 64バイトのまま（`BINARY(64)`・`BYTEA`・`BLOB`）保存するのがいちばん小さく済みます。
 照合順序を変えられない場合は base16（`--base16` / `to_base16`）を使ってください。
 
-## インストール
-
-```sh
-cargo install ush512      # コマンド ushsum をインストール
-cargo add ush512          # ライブラリとして使う
-```
-
-対応 Rust: 1.89 以上（AVX-512 の命令を使うため）。
-
-## その他の注意
+## 注意
 
 - **長さだけ変えた鍵導出は、短い方が長い方の先頭と同じになります。** 用途ごとにコンテキストを変えてください（例: `"myapp 2026 enc key"` と `"myapp 2026 mac key"`）。
 - 鍵の消去の対象は、この crate が持っている値です。CPU のレジスタ、コンパイラが作る一時的なコピー、ディスクへのスワップ、利用者が渡した鍵そのものは対象外です。
+- 対応 Rust：1.89 以上（AVX-512 の命令を使うため）。
 
 ## ライセンス
 
-Apache License 2.0（[LICENSE-APACHE](LICENSE-APACHE)）と MIT License（[LICENSE-MIT](LICENSE-MIT)）のデュアルライセンスです。使う人がどちらか好きな方を選べます。
+[Apache License, Version 2.0](LICENSE-APACHE) と [MIT License](LICENSE-MIT) のデュアルライセンスです。どちらかを選んで利用できます。
+
+明示的に別の意思表示をしない限り、Apache-2.0 ライセンスの定義に従ってこのプロジェクトに含めるために意図的に提出された貢献は、追加の条件なしに上記のデュアルライセンスで提供されるものとします。

@@ -128,26 +128,15 @@ about seven times with two.
   each purpose (for example `"myapp 2026 enc key"` and `"myapp 2026 mac key"`).
 - Keys and key material copied into WASM memory are wiped after use, and a keyed `Hasher` is wiped
   when freed. `deriveKey` makes no extra copy in WASM memory to return the key: it copies the result
-  from the Rust key buffer, which is wiped after use, into the returned `Uint8Array`. Copies on the JavaScript side (your key arrays, derived keys you receive) are up to you:
-  overwrite them with `fill(0)` when done.
+  from the Rust key buffer, which is wiped after use, into the returned `Uint8Array`. Copies on the
+  JavaScript side (your key arrays, derived keys you receive) are up to you: overwrite them with
+  `fill(0)` when done.
 - `Hasher.update(text)` converts each string to UTF-8 on its own. To feed one long string in
   pieces, encode it first (`new TextEncoder().encode(text)`) and split the `Uint8Array`: splitting the
   string with `slice()` can cut an emoji (a surrogate pair) in half, and each half then becomes U+FFFD.
 - base62 output is **case-sensitive**. Store it with a binary collation, or store the 64 bytes
   (see the [main README](../ush512#storing-hashes-in-a-database)).
 - Algorithm specification: [SPEC.md](../ush512/SPEC.md).
-
-## Building from source
-
-```sh
-rustup target add wasm32-unknown-unknown
-cargo install wasm-pack
-./build.sh                         # pkg/ = the npm package (web, node, bundler builds)
-node test/node-test.mjs            # also checks the Rust test vectors in ../ush512/tests
-cd pkg && npm publish
-```
-
-Try the demo with `python3 -m http.server` and open `http://localhost:8000/example/`.
 
 ## License
 

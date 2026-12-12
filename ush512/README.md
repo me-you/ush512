@@ -58,9 +58,9 @@ with 32-bit words, 7 rounds and the BLAKE3 constants, in every mode. The full sp
 | Keyed hash built in | yes | HMAC | HMAC | KMAC | yes | yes |
 | Standard | – | FIPS 180-4 | FIPS 180-4 | FIPS 202 | RFC 7693 | – |
 
-USH-512 is not the fastest hash: with the same number of threads BLAKE3 is about 3.5 times faster. It is for when you want a
-512-bit output and still want tree-parallel speed. SHA-512, SHA3-512 and BLAKE2b-512 give 512 bits
-too, but hash one input on one core.
+USH-512 is not the fastest hash: with the same number of threads BLAKE3 is about 3.5 times faster.
+It is for when you want a 512-bit output and still want tree-parallel speed. SHA-512, SHA3-512 and
+BLAKE2b-512 give 512 bits too, but hash one input on one core.
 
 ### Speed (Rust)
 
@@ -143,8 +143,8 @@ the CPU has, started for each call. On a server that hashes many large inputs at
 subtrees of a large input with SIMD on the current thread (`update_with_threads` also uses other
 threads), so a few large calls are much faster than many small ones.
 
-`Hash` implements `Eq` (constant-time with the `subtle` crate, best effort), `Hash`, `Display` (base62) and `FromStr` (base62 or
-base16). `DerivedKey` and `DerivedKeyVec` are wiped on drop and never print their contents.
+`Hash` implements `Eq` (constant-time with the `subtle` crate, best effort), `Hash`, `Display`
+(base62) and `FromStr` (base62 or base16). `DerivedKey` and `DerivedKeyVec` are wiped on drop and never print their contents.
 
 For JavaScript (browsers, Node.js, Cloudflare Workers) use the WebAssembly build,
 [`ush512-wasm`](../ush512-wasm) on npm. The algorithm is specified in [SPEC.md](SPEC.md).

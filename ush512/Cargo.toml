@@ -1,6 +1,6 @@
 [package]
 name = "ush512"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["me-you <m.ueda@yous-f.com>"]
 edition = "2021"
 rust-version = "1.89"  # for the AVX-512 intrinsics
